@@ -1,0 +1,53 @@
+services:
+  mysql-horoscopo:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_secret_change_me
+      MYSQL_DATABASE: astro
+      MYSQL_USER: astro
+      MYSQL_PASSWORD: astro_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/sql/init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot_secret_change_me"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  backend-horoscopo:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      MYSQL_HOST: mysql-horoscopo
+      MYSQL_PORT: "3306"
+      MYSQL_USER: astro
+      MYSQL_PASSWORD: astro_secret
+      MYSQL_DATABASE: astro
+    depends_on:
+      mysql-horoscopo:
+        condition: service_healthy
+
+  frontend-horoscopo:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend-horoscopo
+
+volumes:
+  mysql_data:
